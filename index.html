@@ -109,6 +109,32 @@
         }
         td{ font-size:14px }
     }
+    details{
+        padding: 12px 16px;
+        border: 1px solid #cad5cd;
+        border-radius: 12px;
+    }
+    summary{cursor:pointer;font-weight:600}
+    .earlier{
+        display:grid;
+        grid-template-columns:repeat(2,minmax(0,1fr));
+        gap:12px 24px;
+        margin:16px 0;
+    }
+    .earlier input{
+        height:44px;
+        padding:8px;
+        font:inherit;
+        font-weight:400;
+        color:#173931;
+        border:1px solid #81998f;
+        border-radius:8px;
+        cursor:text;
+    }
+    .earlier input:invalid{border:2px solid #ad382b}
+    .rounding{justify-content:start;flex-wrap:nowrap;font-weight:400}
+    .rounding input{width:20px;flex-shrink:0}
+    button:disabled{opacity:.6;cursor:default}
 </style>
 <main>
     <header><h1>Course grade calculator</h1><button id="share">Copy scenario link</button></header>
@@ -116,69 +142,126 @@
     <noscript>Enable JavaScript to calculate grades.</noscript>
     <section id="course-grade" class="tabular-nums" aria-label="Course grade calculator" style="display:grid;gap:var(--font-size-base)">
     <div aria-live="polite"><h2 id="grade"></h2><p id="detail"></p></div>
+    <details>
+        <summary>Edit Exams 1–2 and Quizzes 1–4</summary>
+        <div class="earlier">
+            <label>Exam 1 <span>/ 25</span><input name="exam1" type="number" required min="0" max="25" step="0.01" value="7" inputmode="decimal"></label>
+            <label>Exam 2 <span>/ 25</span><input name="exam2" type="number" required min="0" max="25" step="0.01" value="6" inputmode="decimal"></label>
+            <label>Quiz 1 <span>/ 5</span><input name="quiz1" type="number" required min="0" max="5" step="0.01" value="2.67" inputmode="decimal"></label>
+            <label>Quiz 2 <span>/ 5</span><input name="quiz2" type="number" required min="0" max="5" step="0.01" value="3.5" inputmode="decimal"></label>
+            <label>Quiz 3 <span>/ 5</span><input name="quiz3" type="number" required min="0" max="5" step="0.01" value="2.56" inputmode="decimal"></label>
+            <label>Quiz 4 <span>/ 11</span><input name="quiz4" type="number" required min="0" max="11" step="0.01" value="7.66" inputmode="decimal"></label>
+        </div>
+        <label class="rounding"><input id="conservative" type="checkbox" checked>Round the first four quizzes’ average down to a whole percent</label>
+        <p id="average"></p>
+        <button id="reset" type="button">Restore reported scores</button>
+    </details>
     <div class="viz-controls">
-    <label class="form-label">Exam 3 <span></span><input aria-label="Exam 3 points out of 25" class="form-range" type="range" min="0" max="25" value="23"></label>
-    <label class="form-label">Comprehensive final <span></span><input aria-label="Final points out of 25" class="form-range" type="range" min="0" max="25" value="23"></label>
+    <label class="form-label">Exam 3 <span></span><input aria-label="Exam 3 points out of 25" class="form-range" type="range" name="exam3" min="0" max="25" value="23"></label>
+    <label class="form-label">Comprehensive final <span></span><input aria-label="Final points out of 25" class="form-range" type="range" name="final" min="0" max="25" value="23"></label>
     </div>
-    <label class="form-label">Quiz 5 <span></span><input aria-label="Quiz 5 percent" class="form-range" type="range" min="0" max="100" value="100"></label>
+    <label class="form-label">Quiz 5 <span></span><input aria-label="Quiz 5 percent" class="form-range" type="range" name="quiz5" min="0" max="100" value="100"></label>
     <table class="table table-sm"><thead><tr><th>Course target</th><th>Minimum final score</th><th>Target met?</th></tr></thead><tbody></tbody></table>
     </section>
-    <footer>Quizzes count for 25%. The first four averaged 61%, and all five count equally. Exams 1 and 2 earned 7/25 and 6/25. Each of the top three exams counts for 25%. Targets use whole exam points and the unrounded course grade.</footer>
+    <footer>All five quizzes count equally and together make up 25% of the grade. Each of the three highest exams counts for 25%. Final score targets use whole points and the unrounded course grade.</footer>
 </main>
 <script>
-(()=>{
- const root=document.getElementById('course-grade');
- const inputs=[...root.querySelectorAll('input')];
- function update(){
- notice.textContent='';
- const [third,final,quiz]=inputs.map(input=>Number(input.value));
- inputs.forEach((input,i)=>{
-		 input.previousElementSibling.textContent=i===2 ? quiz+'%' : input.value+'/25 ('+4*input.value+'%)';
-		 });
- const scores=[7,6,third,final];
- const low=Math.min(...scores);
- const dropped=['Exam 1','Exam 2','Exam 3','Final'][scores.indexOf(low)];
- const quizSum=4*61+quiz;
- function total(f){
- return (quizSum+20*(13+third+f-Math.min(6,third,f)))/20;
- }
- root.querySelector('#grade').textContent=total(final).toFixed(2)+'% overall';
- root.querySelector('#detail').textContent='Quiz average '+quizSum/5+'% · '+dropped+' dropped ('+low+'/25'+(scores.lastIndexOf(low)!==scores.indexOf(low)?', tied':'')+')';
-		 root.querySelector('tbody').innerHTML=[60,65,70].map(target=>{
-			 let needed=0;
-			 while(needed<=25 && total(needed)<target) needed++;
-			 const minimum=needed>25?'Out of reach':needed+'/25 ('+4*needed+'%)';
-			 return '<tr><td>'+target+'%</td><td>'+minimum+'</td><td>'+(total(final)>=target?'Yes':'No')+'</td></tr>';
-			 }).join('');
-		 }
-		 const keys = ['exam3','final','quiz5'];
-		 const notice = document.getElementById('notice');
-		 function loadScenario(){
-		 const params = new URLSearchParams(location.hash.slice(1));
-		 inputs.forEach((input,i)=>{
-				 const value = params.get(keys[i]);
-				 input.value = /^[0-9]+$/.test(value) && Number(value)<=Number(input.max)
-				 ? value : input.defaultValue;
-				 });
-		 update();
-		 }
-		 document.getElementById('share').addEventListener('click', async ()=>{
-			 if(location.protocol==='file:'){
-			 notice.textContent='Open the published page to copy a shareable link.';
-			 return;
-			 }
-			 const url = new URL(location.href);
-			 url.hash = new URLSearchParams(inputs.map((input,i)=>[keys[i],input.value])).toString();
-			 try {
-			 await navigator.clipboard.writeText(url.href);
-			 notice.textContent='Scenario link copied.';
-			 } catch {
-			 window.prompt('Copy this scenario link',url.href);
-			 }
-			 });
-		 root.addEventListener('input',update);
-		 window.addEventListener('hashchange',loadScenario);
-		 loadScenario();
-})();
+const get = id => document.getElementById(id);
+const root = get('course-grade');
+const inputs = [...root.querySelectorAll('input[name]')];
+const earlier = inputs.filter(input => input.type === 'number');
+const conservative = get('conservative');
+const rows = root.querySelector('tbody');
+const share = get('share');
+const notice = get('notice');
+
+function update(){
+    notice.textContent = '';
+    for (const input of inputs.filter(input => input.type === 'range')){
+        input.previousElementSibling.textContent = input.name === 'quiz5'
+            ? input.value+'%' : input.value+'/25 ('+4*input.value+'%)';
+    }
+    const invalid = earlier.find(input => !input.validity.valid);
+    share.disabled = Boolean(invalid);
+    if (invalid){
+        get('grade').textContent = 'Check earlier scores';
+        const title = invalid.parentElement.firstChild.textContent.trim();
+        get('detail').textContent = title+' needs a score from 0 to '+invalid.max+' with up to two decimal places.';
+        rows.innerHTML = '';
+        get('average').textContent = '';
+        return;
+    }
+
+    const [first,second,q1,q2,q3,q4,third,final,quiz5] = inputs.map(input => input.valueAsNumber);
+    // Use integer units to keep exact cutoff comparisons, even for Quiz 4 out of 11.
+    // The first four quizzes' mean percentage is meanUnits / 220.
+    const cents = points => Math.round(points*100);
+    const meanUnits = 11*(cents(q1)+cents(q2)+cents(q3)) + 5*cents(q4);
+    const usedUnits = conservative.checked ? meanUnits - meanUnits%220 : meanUnits;
+    get('average').textContent = 'Quizzes 1–4 average '+(meanUnits/220).toFixed(2)+'% · '+
+        (conservative.checked ? usedUnits/220+'% used' : 'Full precision used');
+
+    // Course points are in units of 1/1100. Quiz 5 contributes its percent / 20.
+    const quizUnits = usedUnits + 55*quiz5;
+    function total(f){
+        const exams = first+second+third+f-Math.min(first,second,third,f);
+        return (quizUnits + 11*cents(exams))/1100;
+    }
+    const scores = [first,second,third,final];
+    const low = Math.min(...scores);
+    const dropped = ['Exam 1','Exam 2','Exam 3','Final'][scores.indexOf(low)];
+    const tied = scores.indexOf(low) !== scores.lastIndexOf(low);
+    const grade = total(final);
+    const digits = Math.round(grade*100) > grade*100 && Math.round(grade*100)%100 === 0 ? 3 : 2;
+    get('grade').textContent = grade.toFixed(digits)+'% overall';
+    get('detail').textContent = 'Quiz average '+(quizUnits/275).toFixed(2)+'% · '+
+        dropped+' dropped ('+low+'/25'+(tied?', tied':'')+')';
+    rows.innerHTML = [60,65,70].map(target => {
+        let needed = 0;
+        while (needed <= 25 && total(needed) < target) needed++;
+        const minimum = needed > 25 ? 'Out of reach' : needed+'/25 ('+4*needed+'%)';
+        return '<tr><td>'+target+'%</td><td>'+minimum+'</td><td>'+(grade >= target?'Yes':'No')+'</td></tr>';
+    }).join('');
+}
+
+function loadScenario(){
+    const params = new URLSearchParams(location.hash.slice(1));
+    for (const input of inputs){
+        const value = params.get(input.name);
+        input.value = value !== null && value.trim() !== '' && Number(value) >= 0 &&
+            Number(value) <= Number(input.max) ? Number(value) : input.defaultValue;
+        if (!input.validity.valid) input.value = input.defaultValue;
+    }
+    conservative.checked = params.get('exact') !== '1';
+    root.querySelector('details').open = !conservative.checked ||
+        earlier.some(input => input.value !== input.defaultValue);
+    update();
+}
+
+get('reset').addEventListener('click', () => {
+    for (const input of earlier) input.value = input.defaultValue;
+    conservative.checked = true;
+    update();
+});
+
+share.addEventListener('click', async () => {
+    if (location.protocol === 'file:'){
+        notice.textContent = 'Open the published page to copy a shareable link.';
+        return;
+    }
+    const url = new URL(location.href);
+    const params = new URLSearchParams(inputs.map(input => [input.name,input.valueAsNumber]));
+    if (!conservative.checked) params.set('exact','1');
+    url.hash = params.toString();
+    try {
+        await navigator.clipboard.writeText(url.href);
+        notice.textContent = 'Scenario link copied.';
+    } catch {
+        window.prompt('Copy this scenario link',url.href);
+    }
+});
+root.addEventListener('input',update);
+window.addEventListener('hashchange',loadScenario);
+loadScenario();
 </script>
 </html>
