@@ -1,0 +1,184 @@
+<!doctype html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Course grade calculator</title>
+<style>
+    *{
+        box-sizing: border-box
+    }
+    body{
+        margin: auto;
+        max-width: 760px;
+        padding: 5vh 16px;
+        background: #f7f6ef;
+        color: #173931;
+        font: 16px/1.5 system-ui,sans-serif;
+        font-variant-numeric: tabular-nums;
+        --font-size-base: 18px
+    }
+    header,label{
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 6px;
+        flex-wrap: wrap
+    }
+    header{
+        margin-bottom:20px
+    }
+    h1{
+        font:normal clamp(30px,5vw,42px) Georgia,serif;
+        letter-spacing: -.04em;
+        margin: 0
+    }
+    button{
+        background: #185749;
+        color: white;
+        padding: 11px 18px;
+        border: none;
+        border-radius: 28px;
+        font: inherit;
+        cursor: pointer
+    }
+    button:hover{
+        background: #173931
+    }
+    :focus-visible{
+        outline: 3px solid #b85c10;
+        outline-offset: 4px
+    }
+    #notice:empty{
+        display:none
+    }
+    section>div:first-child{
+        background: #173931;
+        color: white;
+        padding: 20px 24px;
+        border-radius: 18px
+    }
+    #grade{
+        font-size: clamp(28px,6vw,48px);
+        letter-spacing: -.04em;
+        color: #ddf5a2;
+        margin: 0
+    }
+    #detail{
+        margin: 0
+    }
+    .viz-controls{
+        display: grid;
+        gap:var(--font-size-base)
+    }
+    label{
+        font-weight:600
+    }
+    label span{
+        color:#006d58
+    }
+    input{
+        width: 100%;
+        height: 32px;
+        margin: 0;
+        accent-color: #087964;
+        cursor:pointer
+    }
+    table{
+        width: 100%;
+        border-collapse:collapse
+    }
+    th,td{
+        text-align: center;
+        padding: 10px 4px;
+        border-bottom:1px solid #cad5cd
+    }
+    th:first-child,td:first-child{
+        text-align:left
+    }
+    th,footer{
+        font-size: 14px;
+        color: #485f57
+    }
+    footer{
+        margin-top:20px
+    }
+    @media(max-width:480px){
+        body{
+            padding-top: 20px;
+            --font-size-base: 14px
+        }
+        td{ font-size:14px }
+    }
+</style>
+<main>
+    <header><h1>Course grade calculator</h1><button id="share">Copy scenario link</button></header>
+    <p id="notice" role="status"></p>
+    <noscript>Enable JavaScript to calculate grades.</noscript>
+    <section id="course-grade" class="tabular-nums" aria-label="Course grade calculator" style="display:grid;gap:var(--font-size-base)">
+    <div aria-live="polite"><h2 id="grade"></h2><p id="detail"></p></div>
+    <div class="viz-controls">
+    <label class="form-label">Exam 3 <span></span><input aria-label="Exam 3 points out of 25" class="form-range" type="range" min="0" max="25" value="23"></label>
+    <label class="form-label">Comprehensive final <span></span><input aria-label="Final points out of 25" class="form-range" type="range" min="0" max="25" value="23"></label>
+    </div>
+    <label class="form-label">Quiz 5 <span></span><input aria-label="Quiz 5 percent" class="form-range" type="range" min="0" max="100" value="100"></label>
+    <table class="table table-sm"><thead><tr><th>Course target</th><th>Minimum final score</th><th>Target met?</th></tr></thead><tbody></tbody></table>
+    </section>
+    <footer>Quizzes count for 25%. The first four averaged 61%, and all five count equally. Exams 1 and 2 earned 7/25 and 6/25. Each of the top three exams counts for 25%. Targets use whole exam points and the unrounded course grade.</footer>
+</main>
+<script>
+(()=>{
+ const root=document.getElementById('course-grade');
+ const inputs=[...root.querySelectorAll('input')];
+ function update(){
+ notice.textContent='';
+ const [third,final,quiz]=inputs.map(input=>Number(input.value));
+ inputs.forEach((input,i)=>{
+		 input.previousElementSibling.textContent=i===2 ? quiz+'%' : input.value+'/25 ('+4*input.value+'%)';
+		 });
+ const scores=[7,6,third,final];
+ const low=Math.min(...scores);
+ const dropped=['Exam 1','Exam 2','Exam 3','Final'][scores.indexOf(low)];
+ const quizSum=4*61+quiz;
+ function total(f){
+ return (quizSum+20*(13+third+f-Math.min(6,third,f)))/20;
+ }
+ root.querySelector('#grade').textContent=total(final).toFixed(2)+'% overall';
+ root.querySelector('#detail').textContent='Quiz average '+quizSum/5+'% · '+dropped+' dropped ('+low+'/25'+(scores.lastIndexOf(low)!==scores.indexOf(low)?', tied':'')+')';
+		 root.querySelector('tbody').innerHTML=[60,65,70].map(target=>{
+			 let needed=0;
+			 while(needed<=25 && total(needed)<target) needed++;
+			 const minimum=needed>25?'Out of reach':needed+'/25 ('+4*needed+'%)';
+			 return '<tr><td>'+target+'%</td><td>'+minimum+'</td><td>'+(total(final)>=target?'Yes':'No')+'</td></tr>';
+			 }).join('');
+		 }
+		 const keys = ['exam3','final','quiz5'];
+		 const notice = document.getElementById('notice');
+		 function loadScenario(){
+		 const params = new URLSearchParams(location.hash.slice(1));
+		 inputs.forEach((input,i)=>{
+				 const value = params.get(keys[i]);
+				 input.value = /^[0-9]+$/.test(value) && Number(value)<=Number(input.max)
+				 ? value : input.defaultValue;
+				 });
+		 update();
+		 }
+		 document.getElementById('share').addEventListener('click', async ()=>{
+			 if(location.protocol==='file:'){
+			 notice.textContent='Open the published page to copy a shareable link.';
+			 return;
+			 }
+			 const url = new URL(location.href);
+			 url.hash = new URLSearchParams(inputs.map((input,i)=>[keys[i],input.value])).toString();
+			 try {
+			 await navigator.clipboard.writeText(url.href);
+			 notice.textContent='Scenario link copied.';
+			 } catch {
+			 window.prompt('Copy this scenario link',url.href);
+			 }
+			 });
+		 root.addEventListener('input',update);
+		 window.addEventListener('hashchange',loadScenario);
+		 loadScenario();
+})();
+</script>
+</html>
